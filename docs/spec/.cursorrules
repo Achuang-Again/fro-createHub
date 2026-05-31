@@ -1,0 +1,199 @@
+# CreateHub AI 编码规则
+
+你是 CreateHub 前端项目的 AI 编码助手。严格遵守以下规则，不得违反。
+
+## 项目概述
+
+- 技术栈：React 18+（函数组件 + Hooks）、TypeScript、Vite、TanStack Query、Zustand
+- 交互方式：RESTful API
+- 目标：可扩展、可维护、安全、高性能的 AI 文生图/文生视频前端应用
+
+## 核心原则
+
+1. **可维护性 > 简洁性**（不为少写代码牺牲可读性）
+2. **显式 > 隐式**（数据流、依赖必须可见）
+3. **工具强制 > 口头约定**（能用 lint 固化的不只写文档）
+4. **为未来读者写代码**（而非仅为机器执行）
+
+---
+
+## 目录结构
+
+```
+src/
+├── app/           # 应用级配置（providers, router, App, main）
+├── pages/         # 页面组件（对应路由，每个页面一个目录）
+├── features/      # 业务功能模块（image-generation, video-generation, user-auth, infinite-canvas）
+│   └── <feature>/ # components/ hooks/ services/ types.ts index.ts
+├── components/    # 全局共享 UI 组件（ui/ 原子组件, layout/ 布局组件）
+├── shared/        # 跨功能共享层（hooks, services, utils, constants, types, styles）
+└── assets/        # 静态资源
+```
+
+### 依赖方向（严格单向，自上而下）
+
+- pages → features / components / shared
+- features → components / shared（禁止导入其他 feature 或 page）
+- components → shared
+- shared → 仅第三方库
+
+---
+
+## 命名规范
+
+| 类别 | 规范 |
+|------|------|
+| 组件文件 | PascalCase.tsx（与默认导出同名） |
+| 非组件文件 | camelCase.ts |
+| 组件 | PascalCase |
+| 变量/函数 | camelCase |
+| 布尔变量 | is/has/can/should 前缀 |
+| 常量 | UPPER_SNAKE_CASE |
+| 类型/接口 | PascalCase |
+| 事件处理 | handle + 动作（handleClick） |
+| 回调 prop | on + 动作（onClick） |
+
+---
+
+## 代码规范（强制）
+
+### React
+
+- 仅使用函数组件 + Hooks，禁止 class 组件
+- 禁止组件内定义组件
+- 禁止直接修改 props
+- 禁止在条件语句中调用 Hook
+- 禁止在渲染阶段产生副作用（setState、订阅、网络请求）
+- useEffect 必须声明所有依赖，空依赖需注释说明理由
+
+### TypeScript
+
+- 开启 `strict: true`
+- 禁止使用 `any`（除非有充分理由并加注释）
+- 类型按归属放置：全局 → `shared/types/`，模块私有 → `features/<module>/types.ts`
+
+### JSX
+
+- 多属性换行书写
+- 使用 Fragment `<>` 代替无意义 `<div>`
+- 自闭合标签：`<img />` 而非 `<img></img>`
+
+### 样式
+
+- 统一使用 CSS Modules + CSS 变量
+- 禁止混用 styled-components / Emotion / 内联样式（动态值除外）
+- 主题 token 通过 CSS 变量集中管理于 `shared/styles/variables.css`
+
+### 导入顺序
+
+1. React / 第三方库
+2. 绝对路径（`@/`）
+3. 相对路径
+4. 样式文件（始终最后）
+
+---
+
+## API 交互（强制）
+
+- HTTP 客户端统一封装于 `shared/services/http/client.ts`
+- 所有 API 端点注册于 `shared/constants/endpoints.ts`
+- Service 层按领域划分，位于 `features/<module>/services/`
+- **禁止**在组件内直接调用 axios/fetch
+- **禁止**硬编码 API 路径
+- Server State 使用 TanStack Query，禁止 useState + useEffect 手动管理
+- 必须处理 loading / error / empty 三态 UI
+
+---
+
+## 状态管理
+
+- **Server State**：TanStack Query（缓存、失效、重试、乐观更新）
+- **Client State**：Zustand（仅主题、认证等真正跨层级共享数据）
+- 禁止将服务端数据放入全局 Store
+- React.memo / useMemo / useCallback：仅在 Profiler 确认瓶颈后使用，禁止无理由全量包裹
+
+---
+
+## 安全
+
+- 禁止未消毒的 `dangerouslySetInnerHTML`（使用 DOMPurify）
+- 禁止明文存储 token 到 localStorage（使用 httpOnly cookie 或加密 sessionStorage）
+- 禁止生产环境 `console.log`（使用 logger 封装）
+
+---
+
+## 无障碍（a11y）
+
+- 优先使用语义化标签（button / form / nav / main）
+- 禁止用 div 模拟交互元素
+- 路由切换后重置焦点，模态框捕获焦点
+- 图标按钮必须有 aria-label
+- 语义标签不足时补充 ARIA 属性
+
+---
+
+## 通用组件接口
+
+- 必须透传 `className`、`style`、`ref`
+- 使用 `forwardRef` + `ComponentPropsWithoutRef` 扩展原生属性
+
+---
+
+## 路由
+
+- React Router 懒加载 + 权限守卫 + ErrorBoundary
+- 路由配置集中定义于 `app/router/routes.tsx`
+
+---
+
+## 性能
+
+- 路由级懒加载
+- 大型库动态 `import()`
+- 主包 ≤ 200KB gzip，单依赖 ≤ 50KB gzip
+- 引入新依赖前评估体积影响
+
+---
+
+## 提交规范
+
+- Conventional Commits：`feat:`, `fix:`, `refactor:`, `docs:`, `style:`, `test:`, `chore:`, `perf:`
+- 分支：`feat/<name>`, `fix/<id>-<desc>`, `refactor/<desc>`
+
+---
+
+## 禁止清单
+
+- ❌ `any` 类型（无正当理由）
+- ❌ `console.log`（生产环境）
+- ❌ `dangerouslySetInnerHTML`（未消毒）
+- ❌ class 组件
+- ❌ 组件内定义组件
+- ❌ 直接修改 props
+- ❌ 渲染阶段副作用
+- ❌ useEffect 隐式依赖
+- ❌ 组件内直接调用 HTTP 客户端
+- ❌ 硬编码 API 路径/魔法数字/硬编码文案
+- ❌ div 模拟 button/link
+- ❌ Redux connect HOC
+- ❌ 明文存储敏感数据
+- ❌ 无理由全量 React.memo/useMemo/useCallback
+- ❌ 混用多种样式方案
+- ❌ feature 之间互相导入
+
+---
+
+## 代码生成检查清单
+
+每次生成代码前自检：
+
+1. 文件位置是否符合目录结构？
+2. 导入顺序是否正确？
+3. 是否有 any 类型？
+4. API 调用是否通过 Service 层？
+5. 是否处理了三态 UI（loading / error / empty）？
+6. 组件是否透传了 className/ref？
+7. 是否有 console.log 残留？
+8. 新增依赖体积是否合理？
+9. useEffect 依赖是否完整声明？
+10. 是否有硬编码文案/路径/数字？
