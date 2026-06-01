@@ -1,18 +1,25 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/shared/context/AuthContext'
+import { useToast } from '@/components/ui/Toast'
 import { MESSAGES } from '@/shared/constants/messages'
 import { Button } from '@/components/ui/Button'
 import styles from './Navbar.module.css'
 
 /**
  * Navbar — 全局导航栏
- * 特性：透明背景 → 滚动后渐变毛玻璃效果，移动端汉堡菜单
- * 登录/注册按钮导向对应路由
+ *
+ * 特性：透明背景 → 滚动后渐变毛玻璃效果，移动端汉堡菜单。
+ * 已登录状态显示用户头像和下拉菜单，提供退出登录等功能。
  */
 function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [showUserMenu, setShowUserMenu] = useState(false)
   const navigate = useNavigate()
+  const { isAuthenticated, user, logout } = useAuth()
+  const toast = useToast()
+  const userMenuRef = useRef(null)
 
   // 监听滚动，切换导航栏背景
   useEffect(() => {
@@ -20,9 +27,19 @@ function Navbar() {
       setIsScrolled(window.scrollY > 20)
     }
     window.addEventListener('scroll', handleScroll, { passive: true })
-    // 初始检查（页面可能不是从顶部加载）
     handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  // 点击外部关闭用户菜单
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setShowUserMenu(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
   const handleLoginClick = useCallback(() => {
@@ -36,11 +53,17 @@ function Navbar() {
   }, [navigate])
 
   const handleDashboardClick = useCallback(() => {
-    // TODO: 集成后端 API — 检查登录状态
-    // 若未登录则弹出登录提示弹窗，已登录则跳转 /dashboard
     navigate('/dashboard')
     setIsMobileMenuOpen(false)
   }, [navigate])
+
+  const handleLogout = useCallback(async () => {
+    await logout()
+    setShowUserMenu(false)
+    setIsMobileMenuOpen(false)
+    toast.show('已退出登录', 'info')
+    navigate('/')
+  }, [logout, navigate, toast])
 
   const toggleMobileMenu = useCallback(() => {
     setIsMobileMenuOpen((prev) => !prev)
@@ -77,15 +100,50 @@ function Navbar() {
 
         {/* 桌面端操作按钮 */}
         <div className={styles.actions}>
-          <Button variant="ghost" size="sm" onClick={handleDashboardClick}>
-            {MESSAGES.nav.dashboard}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleLoginClick}>
-            {MESSAGES.nav.login}
-          </Button>
-          <Button variant="gradientOutline" size="sm" onClick={handleRegisterClick}>
-            {MESSAGES.nav.register}
-          </Button>
+          {isAuthenticated ? (
+            <div className={styles.userMenuWrapper} ref={userMenuRef}>
+              <button
+                className={styles.userAvatar}
+                onClick={() => setShowUserMenu((prev) => !prev)}
+                aria-label="用户菜单"
+                aria-expanded={showUserMenu}
+              >
+                {user?.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={user.nickname || ''} className={styles.avatarImg} />
+                ) : (
+                  <span className={styles.avatarPlaceholder}>
+                    {(user?.nickname || 'U')[0].toUpperCase()}
+                  </span>
+                )}
+              </button>
+              {showUserMenu && (
+                <div className={styles.userDropdown}>
+                  <div className={styles.dropdownHeader}>
+                    <span className={styles.dropdownName}>{user?.nickname || '用户'}</span>
+                  </div>
+                  <button className={styles.dropdownItem} onClick={handleDashboardClick}>
+                    📊 {MESSAGES.nav.dashboard}
+                  </button>
+                  <button className={styles.dropdownItem} onClick={() => { navigate('/vip'); setShowUserMenu(false) }}>
+                    💎 VIP 会员
+                  </button>
+                  <div className={styles.dropdownDivider} />
+                  <button className={styles.dropdownItem} onClick={handleLogout}>
+                    🚪 退出登录
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" onClick={handleLoginClick}>
+                {MESSAGES.nav.login}
+              </Button>
+              <Button variant="gradientOutline" size="sm" onClick={handleRegisterClick}>
+                {MESSAGES.nav.register}
+              </Button>
+            </>
+          )}
         </div>
 
         {/* 移动端汉堡菜单按钮 */}
@@ -115,15 +173,31 @@ function Navbar() {
             {item.label}
           </Link>
         ))}
-        <Button variant="primary" size="sm" fullWidth onClick={handleDashboardClick}>
-          {MESSAGES.nav.dashboard}
-        </Button>
-        <Button variant="ghost" size="sm" fullWidth onClick={handleLoginClick}>
-          {MESSAGES.nav.login}
-        </Button>
-        <Button variant="gradientOutline" size="sm" fullWidth onClick={handleRegisterClick}>
-          {MESSAGES.nav.register}
-        </Button>
+        {isAuthenticated ? (
+          <>
+            <Button variant="primary" size="sm" fullWidth onClick={handleDashboardClick}>
+              📊 {MESSAGES.nav.dashboard}
+            </Button>
+            <Button variant="ghost" size="sm" fullWidth onClick={() => { navigate('/vip'); setIsMobileMenuOpen(false) }}>
+              💎 VIP 会员
+            </Button>
+            <Button variant="ghost" size="sm" fullWidth onClick={handleLogout}>
+              🚪 退出登录
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="primary" size="sm" fullWidth onClick={handleDashboardClick}>
+              {MESSAGES.nav.dashboard}
+            </Button>
+            <Button variant="ghost" size="sm" fullWidth onClick={handleLoginClick}>
+              {MESSAGES.nav.login}
+            </Button>
+            <Button variant="gradientOutline" size="sm" fullWidth onClick={handleRegisterClick}>
+              {MESSAGES.nav.register}
+            </Button>
+          </>
+        )}
       </div>
     </nav>
   )

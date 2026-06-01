@@ -37,7 +37,7 @@ const routes = [
   {
     path: '/dashboard',
     element: DashboardPage,
-    // TODO: 添加 AuthGuard — 未登录时重定向至 /login
+    // 路由守卫由 App.jsx 中的 ProtectedRoute 组件统一处理
   },
   {
     path: '/generate',
